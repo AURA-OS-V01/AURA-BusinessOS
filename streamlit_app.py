@@ -15,6 +15,20 @@ from core.ai.chat.aura_chat_agent import AURAChatAgent
 
 from core.business.business_entity import BusinessEntity
 
+from core.conversations.conversation_store import ConversationStore
+
+from core.conversations.conversation_runtime import (
+
+    append_turn,
+
+    conversation_messages_as_chat,
+
+    ensure_conversation,
+
+    save_interaction_id,
+
+)
+
 from core.auth import (
 
     AURAAccountStore,
@@ -44,6 +58,8 @@ profile_store = AURAUserProfileStore()
 account_store = AURAAccountStore()
 
 session_store = AURASessionStore()
+
+conversation_store = ConversationStore()
 
 # ============================================================
 
@@ -1225,7 +1241,43 @@ elif st.session_state.onboarding_step == "workspace":
 
     )
 
-    agent_key = f"aura_agent_{profile.user_id}"
+    conversation_key = (
+
+        f"active_conversation_{profile.user_id}_{business.id}"
+
+    )
+
+    existing_conversation_id = st.session_state.get(
+
+        conversation_key
+
+    )
+
+    conversation = ensure_conversation(
+
+        store=conversation_store,
+
+        user_id=profile.user_id,
+
+        business_id=business.id,
+
+        conversation_id=existing_conversation_id,
+
+        title="AURA Chat",
+
+    )
+
+    st.session_state[conversation_key] = (
+
+        conversation.id
+
+    )
+
+    agent_key = (
+
+        f"aura_agent_{profile.user_id}_{conversation.id}"
+
+    )
 
     if agent_key not in st.session_state:
 
@@ -1235,15 +1287,33 @@ elif st.session_state.onboarding_step == "workspace":
 
             user_profile=profile,
 
+            previous_interaction_id=(
+
+                conversation.last_interaction_id
+
+            ),
+
         )
 
     agent = st.session_state[agent_key]
 
-    messages_key = f"messages_{profile.user_id}"
+    messages_key = (
+
+        f"messages_{profile.user_id}_{conversation.id}"
+
+    )
 
     if messages_key not in st.session_state:
 
-        st.session_state[messages_key] = []
+        st.session_state[messages_key] = (
+
+            conversation_messages_as_chat(
+
+                conversation
+
+            )
+
+        )
 
     st.title("AURA")
 
@@ -1372,6 +1442,38 @@ elif st.session_state.onboarding_step == "workspace":
             }
 
         )
+
+        if not response.startswith("AURA error:"):
+
+            append_turn(
+
+                store=conversation_store,
+
+                user_id=profile.user_id,
+
+                conversation_id=conversation.id,
+
+                user_message=prompt,
+
+                assistant_message=response,
+
+            )
+
+            save_interaction_id(
+
+                store=conversation_store,
+
+                user_id=profile.user_id,
+
+                conversation_id=conversation.id,
+
+                interaction_id=(
+
+                    agent.previous_interaction_id
+
+                ),
+
+            )
 
     st.divider()
 

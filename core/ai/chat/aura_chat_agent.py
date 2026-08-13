@@ -147,6 +147,7 @@ Be concise for simple questions and detailed for analysis.
 
         model: Optional[str] = None,
 
+            previous_interaction_id=None,
     ):
 
         self.business = business
@@ -208,7 +209,11 @@ Be concise for simple questions and detailed for analysis.
 
         )
 
-        self.previous_interaction_id = None
+        self.previous_interaction_id = (
+
+            previous_interaction_id
+
+        )
 
         print(
 
