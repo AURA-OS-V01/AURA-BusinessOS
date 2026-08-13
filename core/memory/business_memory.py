@@ -21,6 +21,44 @@ class BusinessMemory:
             with open(filepath, "w") as f:
                 json.dump(memories, f, indent=2)
 
+    def delete(
+
+        self,
+
+        business_id: str,
+
+        insight: str,
+
+    ) -> bool:
+
+        """Delete an exact business memory."""
+
+        filepath = self._get_path(business_id)
+
+        memories = self.retrieve_all(business_id)
+
+        normalized = insight.strip().casefold()
+
+        remaining = [
+
+            memory
+
+            for memory in memories
+
+            if memory.strip().casefold() != normalized
+
+        ]
+
+        if len(remaining) == len(memories):
+
+            return False
+
+        with open(filepath, "w") as f:
+
+            json.dump(remaining, f, indent=2)
+
+        return True
+
     def retrieve(self, business_id: str, limit: int = 5) -> List[str]:
         """Retrieves recent memories for strategic context."""
         memories = self.retrieve_all(business_id)

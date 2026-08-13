@@ -245,6 +245,34 @@ Be concise for simple questions and detailed for analysis.
 
                 }
 
+            elif name == "delete_business_memory":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "insight": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The exact business memory or insight "
+
+                                "that should be forgotten."
+
+                            ),
+
+                        },
+
+                    },
+
+                    "required": ["insight"],
+
+                }
+
             elif name == "search_business_memory":
 
                 parameters = {

@@ -91,6 +91,68 @@ class VectorBusinessMemory:
 
         return True
 
+    def delete(
+
+        self,
+
+        business_id: str,
+
+        insight: str,
+
+    ) -> bool:
+
+        """Delete an exact semantic memory."""
+
+        collection = self._get_collection(business_id)
+
+        data = collection.get(
+
+            include=["documents"]
+
+        )
+
+        ids = data.get("ids", []) or []
+
+        documents = data.get("documents", []) or []
+
+        normalized = insight.strip().casefold()
+
+        matching_ids = [
+
+            memory_id
+
+            for memory_id, document in zip(
+
+                ids,
+
+                documents,
+
+            )
+
+            if (
+
+                isinstance(document, str)
+
+                and document.strip().casefold()
+
+                == normalized
+
+            )
+
+        ]
+
+        if not matching_ids:
+
+            return False
+
+        collection.delete(
+
+            ids=matching_ids
+
+        )
+
+        return True
+
     def semantic_search(self, business_id: str, query: str, n_results: int = 3) -> List[str]:
         """Performs semantic similarity search over historical memories."""
         try:

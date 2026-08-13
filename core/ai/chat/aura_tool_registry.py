@@ -119,6 +119,60 @@ class AURAToolRegistry:
 
         }
 
+    def delete_business_memory(
+
+        self,
+
+        insight: str,
+
+    ) -> Dict[str, Any]:
+
+        """Delete a durable business memory from all memory stores."""
+
+        insight = insight.strip()
+
+        if not insight:
+
+            return {
+
+                "deleted": False,
+
+                "reason": "Memory cannot be empty.",
+
+            }
+
+        file_deleted = self.business_memory.delete(
+
+            self.business.id,
+
+            insight,
+
+        )
+
+        vector_deleted = self.vector_memory.delete(
+
+            self.business.id,
+
+            insight,
+
+        )
+
+        return {
+
+            "deleted": (
+
+                file_deleted or vector_deleted
+
+            ),
+
+            "memory": insight,
+
+            "file_deleted": file_deleted,
+
+            "vector_deleted": vector_deleted,
+
+        }
+
     def get_recent_business_memories(
 
         self,
@@ -343,6 +397,8 @@ class AURAToolRegistry:
 
             "store_business_memory",
 
+            "delete_business_memory",
+
             "search_business_memory",
 
             "get_recent_business_memories",
@@ -370,6 +426,14 @@ class AURAToolRegistry:
                 "operational lesson, decision, or other information "
 
                 "the user explicitly wants AURA to remember."
+
+            ),
+
+            "delete_business_memory": (
+
+                "Delete a specific durable business memory when the "
+
+                "user explicitly asks AURA to forget, remove, or erase it."
 
             ),
 
@@ -440,6 +504,10 @@ class AURAToolRegistry:
             "store_business_memory":
 
                 self.store_business_memory,
+
+            "delete_business_memory":
+
+                self.delete_business_memory,
 
             "search_business_memory":
 
