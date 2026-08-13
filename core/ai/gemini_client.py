@@ -53,7 +53,7 @@ class GeminiClient:
 
                 "GEMINI_MODEL",
 
-                "gemini-3.6-flash",
+                "gemini-3.1-flash-lite",
 
             )
 

@@ -153,6 +153,78 @@ class VectorBusinessMemory:
 
         return True
 
+    def update(
+
+        self,
+
+        business_id: str,
+
+        old_insight: str,
+
+        new_insight: str,
+
+    ) -> bool:
+
+        """Replace an exact semantic memory while preserving its vector entry ID."""
+
+        collection = self._get_collection(business_id)
+
+        old_normalized = old_insight.strip().casefold()
+
+        new_insight = new_insight.strip()
+
+        if not old_normalized or not new_insight:
+
+            return False
+
+        data = collection.get(
+
+            include=["documents", "metadatas"]
+
+        )
+
+        ids = data.get("ids", []) or []
+
+        documents = data.get("documents", []) or []
+
+        metadatas = data.get("metadatas", []) or []
+
+        for memory_id, document, metadata in zip(
+
+            ids,
+
+            documents,
+
+            metadatas,
+
+        ):
+
+            if (
+
+                isinstance(document, str)
+
+                and document.strip().casefold() == old_normalized
+
+            ):
+
+                collection.update(
+
+                    ids=[memory_id],
+
+                    documents=[new_insight],
+
+                    metadatas=[
+
+                        metadata or {"source": "manual_entry"}
+
+                    ],
+
+                )
+
+                return True
+
+        return False
+
     def semantic_search(self, business_id: str, query: str, n_results: int = 3) -> List[str]:
         """Performs semantic similarity search over historical memories."""
         try:

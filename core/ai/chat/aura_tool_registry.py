@@ -173,6 +173,70 @@ class AURAToolRegistry:
 
         }
 
+    def update_business_memory(
+
+        self,
+
+        old_insight: str,
+
+        new_insight: str,
+
+    ) -> Dict[str, Any]:
+
+        """Replace a durable business memory in all memory stores."""
+
+        old_insight = old_insight.strip()
+
+        new_insight = new_insight.strip()
+
+        if not old_insight or not new_insight:
+
+            return {
+
+                "updated": False,
+
+                "reason": "Old and new memory cannot be empty.",
+
+            }
+
+        file_updated = self.business_memory.update(
+
+            self.business.id,
+
+            old_insight,
+
+            new_insight,
+
+        )
+
+        vector_updated = self.vector_memory.update(
+
+            self.business.id,
+
+            old_insight,
+
+            new_insight,
+
+        )
+
+        return {
+
+            "updated": (
+
+                file_updated or vector_updated
+
+            ),
+
+            "old_memory": old_insight,
+
+            "new_memory": new_insight,
+
+            "file_updated": file_updated,
+
+            "vector_updated": vector_updated,
+
+        }
+
     def get_recent_business_memories(
 
         self,
@@ -509,7 +573,10 @@ class AURAToolRegistry:
 
                 self.delete_business_memory,
 
-            "search_business_memory":
+            
+
+            "update_business_memory": self.update_business_memory,
+"search_business_memory":
 
                 self.search_business_memory,
 

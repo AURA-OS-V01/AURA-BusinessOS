@@ -1,0 +1,18 @@
+{
+  "user_id": "local_user",
+  "name": "David",
+  "purpose": "start_business",
+  "personal_intelligence_enabled": true,
+  "onboarding_complete": true,
+  "onboarding_context": {
+    "has_business_idea": true,
+    "business_idea": "I want to start an ai platform that helps people either start or run a business",
+    "location": "Ngezi turf",
+    "stage": "Just exploring",
+    "resources": "Just an iPad and testing it right now",
+    "current_problem": "I will let you know"
+  },
+  "current_step": "workspace",
+  "workspace_visits": 5,
+  "has_entered_workspace_before": true
+}

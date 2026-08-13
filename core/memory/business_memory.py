@@ -59,6 +59,66 @@ class BusinessMemory:
 
         return True
 
+    def update(
+
+        self,
+
+        business_id: str,
+
+        old_insight: str,
+
+        new_insight: str,
+
+    ) -> bool:
+
+        """Replace an exact business memory."""
+
+        filepath = self._get_path(business_id)
+
+        memories = self.retrieve_all(business_id)
+
+        old_normalized = old_insight.strip().casefold()
+
+        new_insight = new_insight.strip()
+
+        if not old_normalized or not new_insight:
+
+            return False
+
+        updated = False
+
+        new_memories = []
+
+        for memory in memories:
+
+            if (
+
+                not updated
+
+                and isinstance(memory, str)
+
+                and memory.strip().casefold() == old_normalized
+
+            ):
+
+                new_memories.append(new_insight)
+
+                updated = True
+
+            else:
+
+                new_memories.append(memory)
+
+        if not updated:
+
+            return False
+
+        with open(filepath, "w") as f:
+
+            json.dump(new_memories, f, indent=2)
+
+        return True
+
     def retrieve(self, business_id: str, limit: int = 5) -> List[str]:
         """Retrieves recent memories for strategic context."""
         memories = self.retrieve_all(business_id)
