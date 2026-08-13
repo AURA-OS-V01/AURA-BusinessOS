@@ -1,0 +1,48 @@
+
+.env
+
+.venv/
+
+venv/
+
+__pycache__/
+
+*.pyc
+
+
+# AURA runtime data
+
+*.db
+
+*.zip
+
+# Persistent business memory
+
+aura_platform/workspaces/*_memory.json
+
+# Chroma vector database
+
+aura_platform/vector_store/
+
+# Test/cache data
+
+.pytest_cache/
+
+__pycache__/
+
+*.pyc
+
+# Secrets and environments
+
+.env
+
+.env.*
+
+.venv/
+
+venv/
+
+# OS/editor junk
+
+.DS_Store
+
