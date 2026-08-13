@@ -17,17 +17,79 @@ class VectorBusinessMemory:
             embedding_function=self.embedding_fn
         )
 
-    def store(self, business_id: str, insight: str, metadata: dict = None):
-        """Embeds and stores a new operational lesson with semantic indexing."""
+    def store(
+
+        self,
+
+        business_id: str,
+
+        insight: str,
+
+        metadata: dict = None,
+
+    ):
+
+        """Store semantic memory without exact duplicates."""
+
         collection = self._get_collection(business_id)
-        import uuid
-        memory_id = str(uuid.uuid4())
-        meta = metadata or {"source": "manual_entry"}
-        collection.add(
-            documents=[insight],
-            metadatas=[meta],
-            ids=[memory_id]
+
+        insight = insight.strip()
+
+        if not insight:
+
+            return False
+
+        existing = collection.get(
+
+            include=["documents"]
+
         )
+
+        documents = (
+
+            existing.get("documents", [])
+
+            or []
+
+        )
+
+        normalized_insight = insight.casefold()
+
+        for document in documents:
+
+            if (
+
+                isinstance(document, str)
+
+                and document.strip().casefold()
+
+                == normalized_insight
+
+            ):
+
+                return False
+
+        import uuid
+
+        memory_id = str(uuid.uuid4())
+
+        meta = metadata or {
+
+            "source": "manual_entry"
+
+        }
+
+        collection.add(
+
+            documents=[insight],
+
+            metadatas=[meta],
+
+            ids=[memory_id],
+
+        )
+
+        return True
 
     def semantic_search(self, business_id: str, query: str, n_results: int = 3) -> List[str]:
         """Performs semantic similarity search over historical memories."""
