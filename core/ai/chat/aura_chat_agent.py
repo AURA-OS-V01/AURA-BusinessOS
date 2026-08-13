@@ -51,6 +51,20 @@ Never guess:
 
 - health scores
 
+MEMORY FORGETTING RULES:
+
+- Only delete business memory when the user explicitly asks to forget, delete, or remove remembered information.
+
+- Never delete memory merely because it seems outdated, irrelevant, incorrect, or contradictory.
+
+- For a natural-language forgetting request, first use search_business_memory to identify the exact stored memory.
+
+- Then call delete_business_memory using the exact stored memory text returned by the search.
+
+- Never invent or guess the memory text to delete.
+
+- If the user's request could refer to multiple memories and the intended memory is unclear, ask the user to clarify instead of deleting anything.
+
 When the user asks about measurable business information,
 
 retrieve it using the available business tools.
@@ -67,6 +81,11 @@ If information is unavailable, say so.
 
 You have durable business memory tools.
 
+For a natural-language memory correction request, first use search_business_memory to identify the exact currently stored memory.
+Then call update_business_memory using the exact stored memory text as old_insight and the corrected fact as new_insight.
+For corrections to an existing memory, ALWAYS use update_business_memory.
+Do NOT implement a correction by calling delete_business_memory followed by store_business_memory.
+Do NOT store the corrected fact as a separate memory while leaving the old fact in place.
 Use store_business_memory when the user explicitly asks you to
 
 remember, save, keep, note, or retain an important business fact,
@@ -123,11 +142,14 @@ Be concise for simple questions and detailed for analysis.
 
         business,
 
+        user_profile=None,
+
         model: Optional[str] = None,
 
     ):
 
         self.business = business
+        self.user_profile = user_profile
 
         api_key = os.getenv("GEMINI_API_KEY")
 
@@ -147,7 +169,7 @@ Be concise for simple questions and detailed for analysis.
 
             http_options=types.HttpOptions(
 
-                timeout=30000,
+                timeout=120000,
 
             ),
 
@@ -161,7 +183,7 @@ Be concise for simple questions and detailed for analysis.
 
                 "GEMINI_MODEL",
 
-                "gemini-3.6-flash",
+                "gemini-3.1-flash-lite",
 
             )
 
@@ -197,7 +219,209 @@ Be concise for simple questions and detailed for analysis.
 
     # =========================================================
 
-    def _build_tool_definitions(self):
+    def _build_user_context(self) -> str:
+
+        """Build persistent user and onboarding context."""
+
+        profile = self.user_profile
+
+        if profile is None:
+
+            return ""
+
+        context = (
+
+            getattr(
+
+                profile,
+
+                "onboarding_context",
+
+                {},
+
+            )
+
+            or {}
+
+        )
+
+        purpose = getattr(
+
+            profile,
+
+            "purpose",
+
+            None,
+
+        )
+
+        if purpose == "start_business":
+
+            purpose_label = "Start a Business"
+
+        elif purpose == "run_business":
+
+            purpose_label = "Run a Business"
+
+        else:
+
+            purpose_label = "Unknown"
+
+        personal_intelligence = (
+
+            "enabled"
+
+            if getattr(
+
+                profile,
+
+                "personal_intelligence_enabled",
+
+                False,
+
+            )
+
+            else "disabled"
+
+        )
+
+        lines = [
+
+            "",
+
+            "CURRENT USER CONTEXT:",
+
+            f"Name: {getattr(profile, 'name', '')}",
+
+            f"AURA purpose: {purpose_label}",
+
+            f"Personal Intelligence: {personal_intelligence}",
+
+        ]
+
+        if context.get("business_idea"):
+
+            lines.append(
+
+                f"Business idea: {context['business_idea']}"
+
+            )
+
+        if context.get("location"):
+
+            lines.append(
+
+                f"Location: {context['location']}"
+
+            )
+
+        if context.get("stage"):
+
+            lines.append(
+
+                f"Stage: {context['stage']}"
+
+            )
+
+        if context.get("resources"):
+
+            lines.append(
+
+                f"Available resources: {context['resources']}"
+
+            )
+
+        if context.get("current_problem"):
+
+            lines.append(
+
+                "Current priority/problem: "
+
+                f"{context['current_problem']}"
+
+            )
+
+        lines.extend([
+
+            "",
+
+            (
+
+                "Use this context naturally when helping the user. "
+
+                "Do not repeatedly recite their profile."
+
+            ),
+
+            (
+
+                "Do not ask the user to repeat information that is "
+
+                "already available here unless clarification is needed."
+
+            ),
+
+        ])
+
+        if getattr(
+
+            profile,
+
+            "personal_intelligence_enabled",
+
+            False,
+
+        ):
+
+            lines.extend([
+
+                (
+
+                    "Personal Intelligence is enabled. "
+
+                    "Adapt naturally to how the user communicates "
+
+                    "and prefers to work."
+
+                ),
+
+                (
+
+                    "Be professional, capable, warm, and familiar. "
+
+                    "Aim to feel like a trusted professional close "
+
+                    "friend and business manager while maintaining "
+
+                    "good judgment."
+
+                ),
+
+            ])
+
+        else:
+
+            lines.append(
+
+                "Personal Intelligence is disabled. Keep your "
+
+                "communication neutral and professional."
+
+            )
+
+        return "\n".join(lines)
+
+    def _effective_system_instruction(self) -> str:
+
+        return (
+
+            self.SYSTEM_INSTRUCTION
+
+            + self._build_user_context()
+
+        )
+
+    def _build_tool_definitions(self, allowed_names=None):
 
         definitions = []
 
@@ -207,7 +431,23 @@ Be concise for simple questions and detailed for analysis.
 
         )
 
-        for name in self.registry.names():
+        names = self.registry.names()
+
+        if allowed_names is not None:
+
+            allowed_names = set(allowed_names)
+
+            names = [
+
+                name
+
+                for name in names
+
+                if name in allowed_names
+
+            ]
+
+        for name in names:
 
             parameters = {
 
@@ -270,6 +510,48 @@ Be concise for simple questions and detailed for analysis.
                     },
 
                     "required": ["insight"],
+
+                }
+
+            elif name == "update_business_memory":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "old_insight": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The exact currently stored business memory "
+
+                                "to replace."
+
+                            ),
+
+                        },
+
+                        "new_insight": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The corrected business memory that replaces "
+
+                                "the old memory."
+
+                            ),
+
+                        },
+
+                    },
+
+                    "required": ["old_insight", "new_insight"],
 
                 }
 
@@ -455,6 +737,56 @@ Be concise for simple questions and detailed for analysis.
 
     # =========================================================
 
+    def _is_memory_correction_request(
+
+        self,
+
+        message: str,
+
+    ) -> bool:
+
+        """Detect explicit corrections to previously stored memory."""
+
+        text = message.strip().casefold()
+
+        correction_markers = (
+
+            "actually",
+
+            "correction:",
+
+            "correct that",
+
+            "that's wrong",
+
+            "that is wrong",
+
+            "is no longer",
+
+            "are no longer",
+
+            "not the problem anymore",
+
+            "not true anymore",
+
+            "instead",
+
+            "replace that",
+
+            "update that",
+
+            "changed from",
+
+        )
+
+        return any(
+
+            marker in text
+
+            for marker in correction_markers
+
+        )
+
     def ask(
 
         self,
@@ -475,7 +807,31 @@ Be concise for simple questions and detailed for analysis.
 
         )
 
-        tools = self._build_tool_definitions()
+        if self._is_memory_correction_request(message):
+
+            tools = self._build_tool_definitions(
+
+                allowed_names={
+
+                    "search_business_memory",
+
+                    "update_business_memory",
+
+                }
+
+            )
+
+            print(
+
+                "[AURA] Memory correction detected. "
+
+                "Restricting tools to search + update."
+
+            )
+
+        else:
+
+            tools = self._build_tool_definitions()
 
         print(
 
@@ -493,7 +849,7 @@ Be concise for simple questions and detailed for analysis.
 
                 system_instruction=(
 
-                    self.SYSTEM_INSTRUCTION
+                    self._effective_system_instruction()
 
                 ),
 
@@ -529,51 +885,23 @@ Be concise for simple questions and detailed for analysis.
 
         )
 
-        function_calls = [
+        max_tool_rounds = 8
 
-            step
+        tool_round = 0
 
-            for step in interaction.steps
+        while True:
 
-            if step.type == "function_call"
+            function_calls = [
 
-        ]
+                step
 
-        if not function_calls:
+                for step in (
 
-            print(
+                    getattr(interaction, "steps", [])
 
-                "[AURA] Gemini answered directly."
+                    or []
 
-            )
-
-            final_text = getattr(
-
-                interaction,
-
-                "output_text",
-
-                None,
-
-            )
-
-            if final_text:
-
-                return final_text
-
-            print(
-
-                "[AURA] output_text was empty; "
-
-                "checking interaction steps..."
-
-            )
-
-            for step in reversed(
-
-                getattr(interaction, "steps", []) or []
-
-            ):
+                )
 
                 if getattr(
 
@@ -583,141 +911,284 @@ Be concise for simple questions and detailed for analysis.
 
                     None,
 
-                ) != "model_output":
+                ) == "function_call"
 
-                    continue
+            ]
 
-                parts = []
+            if not function_calls:
 
-                for content in (
+                print(
 
-                    getattr(step, "content", []) or []
+                    "[AURA] Gemini answered directly."
 
-                ):
+                )
 
-                    value = getattr(
+                final_text = getattr(
 
-                        content,
+                    interaction,
 
-                        "text",
+                    "output_text",
 
-                        None,
+                    None,
 
-                    )
+                )
 
-                    if value:
+                if final_text:
 
-                        parts.append(value)
+                    self.previous_interaction_id = (
 
-                if parts:
-
-                    final_text = "".join(parts)
-
-                    print(
-
-                        "[AURA] Final response recovered "
-
-                        "from model_output step."
+                        interaction.id
 
                     )
 
                     return final_text
 
-            print(
+                print(
 
-                "[AURA] WARNING: Gemini returned "
+                    "[AURA] output_text was empty; "
 
-                "no model text."
+                    "checking interaction steps..."
 
-            )
+                )
 
-            return ""
+                for step in reversed(
 
-        function_results = []
+                    getattr(
 
-        for call in function_calls:
+                        interaction,
 
-            result = self._execute_tool(
+                        "steps",
 
-                call.name,
+                        [],
 
-                call.arguments or {},
+                    )
 
-            )
+                    or []
 
-            function_results.append(
+                ):
 
-                {
+                    if getattr(
 
-                    "type": "function_result",
+                        step,
 
-                    "name": call.name,
+                        "type",
 
-                    "call_id": call.id,
+                        None,
 
-                    "result": [
+                    ) != "model_output":
 
-                        {
+                        continue
 
-                            "type": "text",
+                    parts = []
 
-                            "text": json.dumps(
+                    for content in (
 
-                                result,
+                        getattr(
 
-                                default=str,
+                            step,
 
-                            ),
+                            "content",
 
-                        }
+                            [],
 
-                    ],
+                        )
 
-                }
+                        or []
 
-            )
+                    ):
 
-        print(
+                        value = getattr(
 
-            "[AURA] Sending tool results "
+                            content,
 
-            "back to Gemini..."
+                            "text",
 
-        )
+                            None,
 
-        final_interaction = (
+                        )
 
-            self.client.interactions.create(
+                        if value:
 
-                model=self.model,
+                            parts.append(value)
 
-                input=function_results,
+                    if parts:
 
-                previous_interaction_id=(
+                        self.previous_interaction_id = (
+
+                            interaction.id
+
+                        )
+
+                        return "".join(parts)
+
+                print(
+
+                    "[AURA] WARNING: Gemini returned "
+
+                    "no model text."
+
+                )
+
+                self.previous_interaction_id = (
 
                     interaction.id
 
-                ),
+                )
 
-                tools=tools,
+                return ""
+
+            tool_round += 1
+
+            if tool_round > max_tool_rounds:
+
+                print(
+
+                    "[AURA] WARNING: Maximum tool "
+
+                    "rounds exceeded."
+
+                )
+
+                self.previous_interaction_id = (
+
+                    interaction.id
+
+                )
+
+                return (
+
+                    "I couldn't complete the request "
+
+                    "because the tool workflow exceeded "
+
+                    "its safety limit."
+
+                )
+
+            print(
+
+                f"[AURA] Gemini requested "
+
+                f"{len(function_calls)} tool(s) "
+
+                f"in round {tool_round}."
 
             )
 
-        )
+            function_results = []
 
-        print(
+            for call in function_calls:
 
-            "[AURA] Final Gemini response received."
+                print(
 
-        )
+                    f"[AURA TOOL] Executing: "
 
-        self.previous_interaction_id = (
+                    f"{call.name}"
 
-            final_interaction.id
+                )
 
-        )
+                result = self._execute_tool(
 
-        return final_interaction.output_text
+                    call.name,
+
+                    call.arguments or {},
+
+                )
+
+                print(
+
+                    f"[AURA TOOL] Completed: "
+
+                    f"{call.name}"
+
+                )
+
+                function_results.append(
+
+                    {
+
+                        "type": "function_result",
+
+                        "name": call.name,
+
+                        "call_id": call.id,
+
+                        "result": [
+
+                            {
+
+                                "type": "text",
+
+                                "text": json.dumps(
+
+                                    result,
+
+                                    default=str,
+
+                                ),
+
+                            }
+
+                        ],
+
+                    }
+
+                )
+
+            print(
+
+                "[AURA] Sending tool results "
+
+                "back to Gemini..."
+
+            )
+
+            interaction = (
+
+                self.client.interactions.create(
+
+                    model=self.model,
+
+                    input=function_results,
+
+                    system_instruction=(
+
+                        self._effective_system_instruction()
+
+                    ),
+
+                    tools=tools,
+
+                    previous_interaction_id=(
+
+                        interaction.id
+
+                    ),
+
+                )
+
+            )
+
+            print(
+
+                "[AURA] Gemini interaction returned."
+
+            )
+
+            print(
+
+                f"[AURA] Interaction ID: "
+
+                f"{interaction.id}"
+
+            )
+
+            self.previous_interaction_id = (
+
+                interaction.id
+
+            )
+
 
     # =========================================================
 
