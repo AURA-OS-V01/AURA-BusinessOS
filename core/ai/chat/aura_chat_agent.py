@@ -14,6 +14,7 @@ from google import genai
 from google.genai import types
 
 from core.ai.chat.aura_tool_registry import AURAToolRegistry
+from core.ai.chat.user_memory_tools import UserMemoryTools
 
 load_dotenv()
 
@@ -198,6 +199,12 @@ Be concise for simple questions and detailed for analysis.
         self.registry = AURAToolRegistry(
 
             business
+
+        )
+
+        self.user_memory_tools = UserMemoryTools(
+
+            user_profile=self.user_profile
 
         )
 
@@ -411,6 +418,130 @@ Be concise for simple questions and detailed for analysis.
 
         return "\n".join(lines)
 
+    def _personal_memory_instruction(self) -> str:
+
+        profile = self.user_profile
+
+        enabled = bool(
+
+            profile
+
+            and getattr(
+
+                profile,
+
+                "personal_intelligence_enabled",
+
+                False,
+
+            )
+
+        )
+
+        if not enabled:
+
+            return """
+
+PERSONAL MEMORY:
+
+Personal Intelligence is disabled.
+
+Do not attempt to store, search, update, or delete personal memory.
+
+Do not claim to remember personal information from previous
+
+conversations unless it is present in the current user context.
+
+"""
+
+        return """
+
+PERSONAL MEMORY RULES:
+
+You have durable PERSONAL memory tools in addition to BUSINESS memory.
+
+Keep these memory types strictly separate.
+
+PERSONAL memory includes durable information about the user, such as:
+
+- communication preferences
+
+- working style
+
+- personal goals
+
+- interests
+
+- recurring preferences
+
+- durable personal context that improves future assistance
+
+BUSINESS memory includes information about the business, such as:
+
+- customer patterns
+
+- operational problems
+
+- business decisions
+
+- business lessons
+
+- company-specific facts
+
+Never store business information as personal memory.
+
+Never store personal information as business memory.
+
+Use store_user_memory only when the user explicitly asks you to
+
+remember/save/note something personal, or when their wording clearly
+
+expresses a durable personal preference they want retained.
+
+Do not store casual conversation, temporary moods, passwords,
+
+authentication secrets, API keys, financial credentials, or other
+
+highly sensitive secrets.
+
+When the user asks what you remember ABOUT THEM, use
+
+search_user_memory or get_recent_user_memories.
+
+When they ask what you remember ABOUT THEIR BUSINESS, use the
+
+business-memory tools.
+
+PERSONAL MEMORY CORRECTIONS:
+
+For a correction to personal memory, first search_user_memory to find
+
+the exact stored memory.
+
+Then use update_user_memory with that exact memory as old_memory.
+
+Do not delete and recreate a memory to perform a correction.
+
+PERSONAL MEMORY FORGETTING:
+
+Only delete personal memory when the user explicitly asks to forget,
+
+remove, erase, or delete it.
+
+First search_user_memory to identify the exact stored memory.
+
+Then call delete_user_memory using that exact stored memory.
+
+If multiple memories could match and the intended memory is unclear,
+
+ask the user which one they mean.
+
+Never claim personal memory exists unless it was returned by a
+
+personal-memory tool or is present in the current conversation/context.
+
+"""
+
     def _effective_system_instruction(self) -> str:
 
         return (
@@ -419,19 +550,103 @@ Be concise for simple questions and detailed for analysis.
 
             + self._build_user_context()
 
+            + self._personal_memory_instruction()
+
         )
 
     def _build_tool_definitions(self, allowed_names=None):
 
         definitions = []
 
-        descriptions = (
+        descriptions = dict(
 
             self.registry.descriptions()
 
         )
 
-        names = self.registry.names()
+        names = list(
+
+            self.registry.names()
+
+        )
+
+        personal_intelligence_enabled = bool(
+
+            self.user_profile
+
+            and getattr(
+
+                self.user_profile,
+
+                "personal_intelligence_enabled",
+
+                False,
+
+            )
+
+        )
+
+        if personal_intelligence_enabled:
+
+            personal_names = [
+
+                "store_user_memory",
+
+                "search_user_memory",
+
+                "get_recent_user_memories",
+
+                "update_user_memory",
+
+                "delete_user_memory",
+
+            ]
+
+            names.extend(personal_names)
+
+            descriptions.update({
+
+                "store_user_memory": (
+
+                    "Store durable personal context or a personal "
+
+                    "preference the user wants AURA to remember."
+
+                ),
+
+                "search_user_memory": (
+
+                    "Semantically search durable personal memory "
+
+                    "about the current user."
+
+                ),
+
+                "get_recent_user_memories": (
+
+                    "Retrieve recently stored personal memories "
+
+                    "about the current user."
+
+                ),
+
+                "update_user_memory": (
+
+                    "Replace an existing personal memory with a "
+
+                    "corrected personal memory."
+
+                ),
+
+                "delete_user_memory": (
+
+                    "Delete an exact personal memory only when the "
+
+                    "user explicitly asks AURA to forget it."
+
+                ),
+
+            })
 
         if allowed_names is not None:
 
@@ -623,6 +838,176 @@ Be concise for simple questions and detailed for analysis.
 
                 }
 
+            elif name == "store_user_memory":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "memory": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The durable personal information "
+
+                                "to remember."
+
+                            ),
+
+                        },
+
+                    },
+
+                    "required": ["memory"],
+
+                }
+
+            elif name == "search_user_memory":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "query": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "Natural-language description of "
+
+                                "personal information to recall."
+
+                            ),
+
+                        },
+
+                        "limit": {
+
+                            "type": "integer",
+
+                            "description": (
+
+                                "Maximum number of personal memories "
+
+                                "to retrieve."
+
+                            ),
+
+                        },
+
+                    },
+
+                    "required": ["query"],
+
+                }
+
+            elif name == "get_recent_user_memories":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "limit": {
+
+                            "type": "integer",
+
+                            "description": (
+
+                                "Maximum number of recent personal "
+
+                                "memories to retrieve."
+
+                            ),
+
+                        },
+
+                    },
+
+                }
+
+            elif name == "update_user_memory":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "old_memory": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The exact currently stored personal "
+
+                                "memory to replace."
+
+                            ),
+
+                        },
+
+                        "new_memory": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The corrected personal memory."
+
+                            ),
+
+                        },
+
+                    },
+
+                    "required": [
+
+                        "old_memory",
+
+                        "new_memory",
+
+                    ],
+
+                }
+
+            elif name == "delete_user_memory":
+
+                parameters = {
+
+                    "type": "object",
+
+                    "properties": {
+
+                        "memory": {
+
+                            "type": "string",
+
+                            "description": (
+
+                                "The exact stored personal memory "
+
+                                "that should be forgotten."
+
+                            ),
+
+                        },
+
+                    },
+
+                    "required": ["memory"],
+
+                }
+
             definitions.append(
 
                 {
@@ -669,15 +1054,43 @@ Be concise for simple questions and detailed for analysis.
 
         )
 
-        function = (
+        personal_functions = {
 
-            self.registry
+            "store_user_memory":
 
-            .for_gemini()
+                self.user_memory_tools.store_user_memory,
 
-            .get(name)
+            "search_user_memory":
 
-        )
+                self.user_memory_tools.search_user_memory,
+
+            "get_recent_user_memories":
+
+                self.user_memory_tools.get_recent_user_memories,
+
+            "update_user_memory":
+
+                self.user_memory_tools.update_user_memory,
+
+            "delete_user_memory":
+
+                self.user_memory_tools.delete_user_memory,
+
+        }
+
+        function = personal_functions.get(name)
+
+        if function is None:
+
+            function = (
+
+                self.registry
+
+                .for_gemini()
+
+                .get(name)
+
+            )
 
         if function is None:
 
@@ -807,31 +1220,7 @@ Be concise for simple questions and detailed for analysis.
 
         )
 
-        if self._is_memory_correction_request(message):
-
-            tools = self._build_tool_definitions(
-
-                allowed_names={
-
-                    "search_business_memory",
-
-                    "update_business_memory",
-
-                }
-
-            )
-
-            print(
-
-                "[AURA] Memory correction detected. "
-
-                "Restricting tools to search + update."
-
-            )
-
-        else:
-
-            tools = self._build_tool_definitions()
+        tools = self._build_tool_definitions()
 
         print(
 
