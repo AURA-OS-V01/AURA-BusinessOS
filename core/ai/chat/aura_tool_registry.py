@@ -463,6 +463,8 @@ class AURAToolRegistry:
 
             "delete_business_memory",
 
+            "update_business_memory",
+
             "search_business_memory",
 
             "get_recent_business_memories",

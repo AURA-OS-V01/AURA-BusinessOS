@@ -46,3 +46,7 @@ venv/
 
 .DS_Store
 
+
+# AURA runtime personal memory
+aura_platform/user_memory/
+aura_platform/user_vector_store/
