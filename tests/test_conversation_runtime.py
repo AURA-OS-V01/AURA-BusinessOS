@@ -1,6 +1,8 @@
 
 from core.conversations.conversation_runtime import (
 
+    append_internal_turn,
+
     append_turn,
 
     conversation_messages_as_chat,
@@ -187,6 +189,48 @@ def test_append_turn_persists_both_messages(tmp_path):
 
     assert loaded.messages[1]["role"] == "assistant"
 
+def test_internal_tool_prompt_is_persisted_but_hidden_from_chat(tmp_path):
+
+    store = ConversationStore(tmp_path / "conversations")
+
+    conversation = store.create(
+
+        user_id="user_a",
+
+        business_id="business_a",
+
+    )
+
+    append_internal_turn(
+
+        store=store,
+
+        user_id="user_a",
+
+        conversation_id=conversation.id,
+
+        internal_prompt="[AURA GUIDED ACTION: OFFER] Build the offer.",
+
+        assistant_message="Let’s start with your target customer.",
+
+    )
+
+    loaded = store.get("user_a", conversation.id)
+
+    assert loaded.messages[0]["hidden"] is True
+
+    assert conversation_messages_as_chat(loaded) == [
+
+        {
+
+            "role": "assistant",
+
+            "content": "Let’s start with your target customer.",
+
+        }
+
+    ]
+
 def test_save_interaction_id_persists(tmp_path):
 
     store = ConversationStore(
@@ -224,4 +268,3 @@ def test_save_interaction_id_persists(tmp_path):
     )
 
     assert loaded.last_interaction_id == "interaction_456"
-

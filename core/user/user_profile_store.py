@@ -58,18 +58,12 @@ class AURAUserProfileStore:
             profile.user_id
 
         )
-
-        with open(path, "w") as file:
-
-            json.dump(
-
-                profile.to_dict(),
-
-                file,
-
-                indent=2,
-
-            )
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(
+            json.dumps(profile.to_dict(), indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        temporary.replace(path)
 
     def load(
 
@@ -87,7 +81,7 @@ class AURAUserProfileStore:
 
         try:
 
-            with open(path, "r") as file:
+            with open(path, "r", encoding="utf-8") as file:
 
                 data = json.load(file)
 
@@ -122,4 +116,3 @@ class AURAUserProfileStore:
             user_id
 
         ).exists()
-

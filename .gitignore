@@ -1,55 +1,37 @@
-
+# Secrets and local environments
 .env
-
+.env.*
 .venv/
-
 venv/
 
+# Python and test artifacts
 __pycache__/
-
-*.pyc
-
+*.py[cod]
+.pytest_cache/
+pytest-of-root/
+tmp*/
 
 # AURA runtime data
-
 *.db
-
 *.zip
-
-# Persistent business memory
-
-aura_platform/workspaces/*_memory.json
-
-# Chroma vector database
-
-aura_platform/vector_store/
-
-# Test/cache data
-
-.pytest_cache/
-
-__pycache__/
-
-*.pyc
-
-# Secrets and environments
-
-.env
-
-.env.*
-
-.venv/
-
-venv/
-
-# OS/editor junk
-
-.DS_Store
-
-
-# AURA runtime personal memory
+aura_platform/accounts/
+aura_platform/users/
+aura_platform/sessions/
+aura_platform/session.json
+aura_platform/conversations/
+aura_platform/operations/
+aura_platform/command_center/
+aura_platform/automations/
+aura_platform/automation_approvals/
 aura_platform/user_memory/
 aura_platform/user_vector_store/
+aura_platform/vector_store/
+aura_platform/workspaces/*_memory.json
+aura_platform/.account_setup_complete
 
-# AURA runtime conversations
-aura_platform/conversations/
+# OS and editor files
+.DS_Store
+
+# Local runtime state
+/aura_platform/
+*.before_*

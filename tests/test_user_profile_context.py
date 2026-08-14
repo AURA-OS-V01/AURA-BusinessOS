@@ -95,6 +95,78 @@ def test_no_profile_returns_no_user_context():
 
     assert agent._build_user_context() == ""
 
+def test_user_context_contains_saved_startup_tool_outputs():
+
+    profile = AURAUserProfile(
+
+        user_id="startup_tool_context",
+
+        name="David",
+
+        purpose="start_business",
+
+        onboarding_context={
+
+            "startup_workspace": {
+
+                "idea_validation": {
+
+                    "result": {
+
+                        "score": 72,
+
+                        "band": "Promising",
+
+                    }
+
+                },
+
+                "offer": {
+
+                    "statement": "We help shops reduce stock-outs."
+
+                },
+
+                "pricing": {
+
+                    "currency": "USD",
+
+                    "result": {
+
+                        "contribution_per_sale": 30,
+
+                        "gross_margin_percent": 60,
+
+                        "break_even_units": 10,
+
+                    },
+
+                },
+
+                "launch_plan": {
+
+                    "goal": "Win the first three customers",
+
+                    "total_planned_outreach": 60,
+
+                },
+
+            }
+
+        },
+
+    )
+
+    context = build_agent_without_gemini(profile)._build_user_context()
+
+    assert "Saved validation: 72/100, Promising" in context
+
+    assert "Saved offer: We help shops reduce stock-outs." in context
+
+    assert "contribution USD 30 per sale" in context
+
+    assert "Saved launch plan: Win the first three customers" in context
+
 def test_user_profile_survives_restart(tmp_path):
 
     store = AURAUserProfileStore(
@@ -168,4 +240,3 @@ def test_user_profile_survives_restart(tmp_path):
     assert loaded.workspace_visits == 3
 
     assert loaded.has_entered_workspace_before is True
-

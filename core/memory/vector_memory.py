@@ -1,14 +1,15 @@
 import chromadb
-from chromadb.utils import embedding_functions
 from typing import List
+
+from core.memory.local_embedding import AURALocalEmbeddingFunction
 
 class VectorBusinessMemory:
     """Provides vector-powered semantic search and persistent memory storage for each business entity."""
     
-    def __init__(self, persist_dir="aura_platform/vector_store"):
+    def __init__(self, persist_dir="aura_platform/vector_store", embedding_fn=None):
         self.persist_dir = persist_dir
         self.client = chromadb.PersistentClient(path=self.persist_dir)
-        self.embedding_fn = embedding_functions.DefaultEmbeddingFunction()
+        self.embedding_fn = embedding_fn or AURALocalEmbeddingFunction()
 
     def _get_collection(self, business_id: str):
         safe_name = business_id.replace("-", "_").lower()

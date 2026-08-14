@@ -5,6 +5,8 @@ import hmac
 
 import json
 
+import re
+
 import secrets
 
 from pathlib import Path
@@ -14,6 +16,8 @@ from typing import Optional
 from uuid import uuid4
 
 from core.auth.account import AURAAccount
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 class AURAAccountStore:
 
@@ -145,11 +149,11 @@ class AURAAccountStore:
 
         email = email.strip().casefold()
 
-        if not email:
+        if not email or len(email) > 254 or EMAIL_PATTERN.fullmatch(email) is None:
 
             raise ValueError(
 
-                "Email cannot be empty."
+                "Enter a valid email address."
 
             )
 
@@ -193,23 +197,17 @@ class AURAAccountStore:
 
         )
 
-        with open(
-
-            self._account_path(account.account_id),
-
-            "w",
-
-        ) as file:
-
-            json.dump(
-
-                account.to_dict(),
-
-                file,
-
-                indent=2,
-
-            )
+        path = self._account_path(account.account_id)
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(
+            json.dumps(account.to_dict(), indent=2),
+            encoding="utf-8",
+        )
+        temporary.replace(path)
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
 
         return account
 
@@ -248,4 +246,3 @@ class AURAAccountStore:
             return account
 
         return None
-

@@ -97,6 +97,10 @@ def conversation_messages_as_chat(
 
             and "content" in message
 
+            and message.get("role") in {"user", "assistant"}
+
+            and not message.get("hidden", False)
+
         )
 
     ]
@@ -139,6 +143,48 @@ def append_turn(
 
     )
 
+def append_internal_turn(
+
+    store: ConversationStore,
+
+    user_id: str,
+
+    conversation_id: str,
+
+    internal_prompt: str,
+
+    assistant_message: str,
+
+) -> None:
+
+    """Persist an interface-triggered instruction without exposing it in chat."""
+
+    store.append_message(
+
+        user_id,
+
+        conversation_id,
+
+        "system",
+
+        internal_prompt,
+
+        hidden=True,
+
+    )
+
+    store.append_message(
+
+        user_id,
+
+        conversation_id,
+
+        "assistant",
+
+        assistant_message,
+
+    )
+
 def save_interaction_id(
 
     store: ConversationStore,
@@ -160,4 +206,3 @@ def save_interaction_id(
         interaction_id,
 
     )
-

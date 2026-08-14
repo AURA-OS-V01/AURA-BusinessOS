@@ -375,6 +375,8 @@ class ConversationStore:
 
         content: str,
 
+        hidden: bool = False,
+
     ) -> Conversation:
 
         if role not in {
@@ -415,25 +417,27 @@ class ConversationStore:
 
                 continue
 
+            message = {
+
+                "role": role,
+
+                "content": content,
+
+                "created_at": self._now(),
+
+            }
+
+            if hidden:
+
+                message["hidden"] = True
+
             item.setdefault(
 
                 "messages",
 
                 []
 
-            ).append(
-
-                {
-
-                    "role": role,
-
-                    "content": content,
-
-                    "created_at": self._now(),
-
-                }
-
-            )
+            ).append(message)
 
             item["updated_at"] = self._now()
 
@@ -612,4 +616,3 @@ class ConversationStore:
         )
 
         return True
-

@@ -19,7 +19,7 @@ class AURAUserProfile:
 
     onboarding_context: dict = field(default_factory=dict)
 
-    current_step: str = "name"
+    current_step: str = "setup_identity"
 
     workspace_visits: int = 0
 
@@ -69,7 +69,7 @@ class AURAUserProfile:
 
                 "current_step",
 
-                "name",
+                "setup_identity",
 
             ),
 
@@ -90,4 +90,3 @@ class AURAUserProfile:
             ),
 
         )
-

@@ -5,7 +5,7 @@ from typing import List
 
 import chromadb
 
-from chromadb.utils import embedding_functions
+from core.memory.local_embedding import AURALocalEmbeddingFunction
 
 class VectorUserMemory:
 
@@ -19,7 +19,7 @@ class VectorUserMemory:
 
     """
 
-    def __init__(self, persist_dir="aura_platform/user_vector_store"):
+    def __init__(self, persist_dir="aura_platform/user_vector_store", embedding_fn=None):
 
         self.persist_dir = persist_dir
 
@@ -29,11 +29,7 @@ class VectorUserMemory:
 
         )
 
-        self.embedding_fn = (
-
-            embedding_functions.DefaultEmbeddingFunction()
-
-        )
+        self.embedding_fn = embedding_fn or AURALocalEmbeddingFunction()
 
     @staticmethod
 
@@ -406,4 +402,3 @@ class VectorUserMemory:
         except Exception:
 
             return []
-
